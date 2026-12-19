@@ -21,7 +21,7 @@ spec:
     spec:
       containers:
         - name: react-container
-          image: anandacr01.azurecr.io/anand-image:latest
+          image: anandacr01.azurecr.io/rayu-im:76
           ports:
             - containerPort: 8080
               protocol: TCP
