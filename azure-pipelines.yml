@@ -1,0 +1,36 @@
+trigger:
+  - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  dockerRegistryServiceConnection: 'anil-sv-doc'
+  containerRegistry: 'anandacr01.azurecr.io'
+  repository: 'rayu-im'
+  dockerfilepath: '$(Build.SourcesDirectory)/Dockerfile'
+  buildContext: '$(Build.SourcesDirectory)'
+  tag: '$(Build.BuildId)'
+
+
+stages:
+
+  # ==========================================
+  # STAGE 1: BUILD AND PUSH DOCKER IMAGE
+  # ==========================================
+
+  - stage: buildstage
+    displayName: Docker Build Stage
+
+    jobs:
+      - job: buildjob
+        displayName: Docker Build and Push
+
+        steps:
+           - task: Docker@2
+             inputs:
+               containerRegistry: 'anil-sv-doc'
+               repository: 'rayu-im'
+               command: 'buildAndPush'
+               Dockerfile: '$(Build.SourcesDirectory)/Dockerfile'
+               buildContext: '$(Build.SourcesDirectory)'
