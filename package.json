@@ -1,0 +1,13 @@
+{
+  "name": "raju-cloud-icon-hub",
+  "version": "1.0.0",
+  "description": "RajuCloudIconHub Node.js Application",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
