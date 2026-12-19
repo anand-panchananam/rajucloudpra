@@ -1,3 +1,4 @@
+
 trigger:
   - main
 
@@ -6,78 +7,89 @@ pool:
 
 variables:
   dockerRegistryServiceConnection: 'anil-sv-doc'
+  azureServiceConnection: 'Azure subscription 1(61d00a3e-7999-47d5-98cf-1ad357a75f2e)'
   containerRegistry: 'anandacr01.azurecr.io'
   repository: 'rayu-im'
-  dockerfilepath: '$(Build.SourcesDirectory)/Dockerfile'
-  buildContext: '$(Build.SourcesDirectory)'
   tag: '$(Build.BuildId)'
-
 
 stages:
 
-  # ==========================================
-  # STAGE 1: BUILD AND PUSH DOCKER IMAGE
-  # ==========================================
+# ======================================
+# STAGE 1: BUILD AND PUSH DOCKER IMAGE
+# ======================================
 
-  - stage: buildstage
-    displayName: Docker Build Stage
+- stage: buildstage
+  displayName: Docker Build Stage
 
-    jobs:
-      - job: buildjob
-        displayName: Docker Build and Push
+  jobs:
+  - job: buildjob
+    displayName: Docker Build and Push
 
-        steps:
-           - task: Docker@2
-             inputs:
-               containerRegistry: 'anil-sv-doc'
-               repository: 'rayu-im'
-               command: 'buildAndPush'
-               Dockerfile: '$(Build.SourcesDirectory)/Dockerfile'
-               buildContext: '$(Build.SourcesDirectory)'
+    steps:
+    - checkout: self
 
-  # ==========================================
-  # STAGE 2: DEPLOY APPLICATION TO AKS
-  # ==========================================
+    - task: Docker@2
+      displayName: Build and Push Docker Image
+      inputs:
+        containerRegistry: '$(dockerRegistryServiceConnection)'
+        repository: '$(repository)'
+        command: 'buildAndPush'
+        Dockerfile: '$(Build.SourcesDirectory)/Dockerfile'
+        buildContext: '$(Build.SourcesDirectory)'
+        tags: |
+          $(tag)
 
-  - stage: deploymentstage
-    displayName: AKS Deployment Stage
-    dependsOn: buildstage
-    condition: succeeded()
+# ======================================
+# STAGE 2: DEPLOY APPLICATION TO AKS
+# ======================================
 
-    jobs:
-      - deployment: deploymentjob
-        displayName: Deploy Application and NGINX
-        environment: anand-environment
+- stage: deploymentstage
+  displayName: AKS Deployment Stage
+  dependsOn: buildstage
+  condition: succeeded()
 
-        strategy:
-          runOnce:
-            deploy:
-              steps:
-                 - task: KubernetesManifest@1
-                   inputs:
-                     action: 'deploy'
-                     connectionType: 'azureResourceManager'
-                     azureSubscriptionConnection: 'Azure subscription 1(61d00a3e-7999-47d5-98cf-1ad357a75f2e)'
-                     azureResourceGroup: 'anand-rg'
-                     kubernetesCluster: 'anand-aks'
-                     namespace: 'anandns'
-                     manifests: '$(Build.SourcesDirectory)/deploy.yaml'
-                     containers: |
-                       # INSTALL HELM
-                                       - task: HelmInstaller@1
-                                         displayName: Install Helm
-                                         inputs:
-                                           helmVersionToInstall: '3.16.4'
-                       
-                                       # INSTALL KUBECTL
-                                       - task: KubectlInstaller@0
-                                         displayName: Install kubectl
-                                         inputs:
-                                           kubectlVersion: 'latest'
-                       
-                                       # DEPLOY APPLICATION
-                                       - task: KubernetesManifest@1
-                                         displayName: Deploy Application to AKS
-  
+  jobs:
+  - deployment: deploymentjob
+    displayName: Deploy Application to AKS
+    environment: anand-environment
 
+    strategy:
+      runOnce:
+        deploy:
+          steps:
 
+          - checkout: self
+
+          # CHECK DEPLOY FILE
+          - script: |
+              echo "Checking deployment YAML file..."
+              ls -la $(Build.SourcesDirectory)
+              test -f $(Build.SourcesDirectory)/deploy.yaml
+            displayName: Verify deploy.yaml
+
+          # INSTALL HELM
+          - task: HelmInstaller@1
+            displayName: Install Helm
+            inputs:
+              helmVersionToInstall: '3.16.4'
+
+          # INSTALL KUBECTL
+          - task: KubectlInstaller@0
+            displayName: Install kubectl
+            inputs:
+              kubectlVersion: 'latest'
+
+          # DEPLOY APPLICATION
+          - task: KubernetesManifest@1
+            displayName: Deploy Application to AKS
+            inputs:
+              action: 'deploy'
+              connectionType: 'azureResourceManager'
+              azureSubscriptionConnection: '$(azureServiceConnection)'
+              azureResourceGroup: 'anand-rg'
+              kubernetesCluster: 'anand-aks'
+              namespace: 'anandns'
+              manifests: |
+                $(Build.SourcesDirectory)/deploy.yaml
+              containers: |
+                $(containerRegistry)/$(repository):$(tag)
